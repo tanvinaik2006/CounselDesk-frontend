@@ -301,16 +301,15 @@ export interface ReceiptData {
 }
 
 /**
- * The carbon slip printed under every committed action. Its serial number is
- * the request id E1 recorded in the audit trail, so an evaluator can find the
- * same action on the audit page.
+ * The acknowledgement slip printed under every committed action. Its number
+ * is the request id E1 recorded in its audit trail for that action.
  */
 export function Receipt({ data, onDismiss }: { data: ReceiptData; onDismiss?: () => void }) {
   return (
     <div className="animate-slip relative overflow-hidden rounded-md border border-dashed border-rule-strong bg-paper shadow-slip" role="status">
       <div className="flex items-baseline justify-between gap-4 border-b border-dashed border-rule px-4 py-2.5">
         <p className="text-sm font-bold">{data.title}</p>
-        <p className="font-mono text-2xs text-ink-3">No. {data.requestId}</p>
+        <p className="font-mono text-2xs text-ink-3">Ack. no. {data.requestId}</p>
       </div>
       <div className="grid gap-x-6 gap-y-1 px-4 py-3 text-sm sm:grid-cols-2">
         {data.lines.map(([k, v]) => (
@@ -322,7 +321,7 @@ export function Receipt({ data, onDismiss }: { data: ReceiptData; onDismiss?: ()
       </div>
       <div className="flex items-center justify-between gap-3 bg-canvas px-4 py-2 text-2xs text-ink-3">
         <span>
-          Recorded {fmt.time(data.at)} · {data.route === 'live' ? 'Live E1' : 'Local E1 replica'}
+          Recorded {fmt.time(data.at)}. Quote the acknowledgement number in any query.
         </span>
         {onDismiss && (
           <button type="button" onClick={onDismiss} className="font-semibold text-ink-2 hover:text-ink">

@@ -13,6 +13,11 @@ export const fmt = {
   enumLabel: (value: string) => value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, ' '),
   shortId: (id?: string) => (id ? `…${id.slice(-6)}` : '—'),
   pct: (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0),
+  /** A college with its city, unless the official name already ends with it. */
+  college: (c: { name: string; location: string }) => {
+    const city = c.location.split(',')[0].trim()
+    return c.name.toLowerCase().includes(city.toLowerCase()) ? c.name : `${c.name}, ${c.location}`
+  },
 }
 
 export function cn(...parts: (string | false | null | undefined)[]) {

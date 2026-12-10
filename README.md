@@ -1,12 +1,14 @@
 # CounselDesk — Engineering Seat Allocation Portal
 
-The frontend for the CounselDesk counselling system. It runs on three engines:
+CounselDesk is the public counselling website and candidate portal for undergraduate engineering admissions. Candidates fill and lock their choices. When choice filling closes, seats are allotted automatically in rank order, results are published, and each candidate accepts and freezes, floats for an upgrade, or surrenders the seat. No officer allots seats by hand.
 
-| Engine | What it owns | Default target |
+Three backend engines do the work:
+
+| Engine | Role in the portal | Default target |
 |---|---|---|
-| **E1** DBMS engine (`dbms-engine`) | Accounts, catalogue, preference lists, rounds, decisions, audit | `http://localhost:10000` |
-| **E2** OS concurrency engine | Round orchestration: bounded queue, worker pool, commits in rank order | `https://os-engine-mini-project.onrender.com` |
-| **E3** DSA allocation engine | Deterministic allocation planner and what-if simulation | `https://dsa-engine.onrender.com` |
+| **E1** DBMS engine (`dbms-engine`) | Records service: candidates, colleges, seat matrix, choice lists, decisions, audit trail | `http://localhost:10000` |
+| **E2** OS concurrency engine | Allotment service: works through the merit list with a worker pool and commits strictly in rank order | `https://os-engine-mini-project.onrender.com` |
+| **E3** DSA allocation engine | Planning service: deterministic allotment behind the public simulator | `https://dsa-engine.onrender.com` |
 
 Stack: React 19, TypeScript, Tailwind CSS v4, Vite, React Router.
 
@@ -19,54 +21,63 @@ npm run dev                  # http://localhost:5173
 npm run build && npm run preview
 ```
 
-If an engine base URL is left empty, calls go through the Vite dev proxy (`/proxy/e1|e2|e3`). E3 sends no CORS headers, and E1 only allows listed origins, so the proxy is what makes live calls work in development. For a production build, either serve the app behind an equivalent reverse proxy or set `VITE_E*_BASE_URL` to origins that allow the app.
+If an engine base URL is left empty, calls go through the Vite dev proxy (`/proxy/e1|e2|e3`). On Vercel, `vercel.json` rewrites `/proxy/e2` and `/proxy/e3` the same way. E3 sends no CORS headers and E1 only accepts listed origins, so the proxy is what makes live calls work.
 
-**Security:** the app only calls public, student and admin endpoints. `INTERNAL_API_TOKEN` and other worker secrets are never read, bundled or sent. Anything prefixed `VITE_` ends up in the browser, so never put a secret in one.
+**Security:** the portal only calls public and student endpoints. `INTERNAL_API_TOKEN` and other worker secrets are never read, bundled or sent.
 
-## Live first, local fallback
+## What's on the site
 
-Each engine is used live while it answers. The header shows its state as **Live**, **Waking…** or **Local fallback**.
+- **Public pages:**
+  - **Home:** the current stage with a countdown, the counselling calendar, live allotment progress while a round runs, key numbers and notices.
+  - **Schedule, Colleges, Seat matrix** (open/total seats by category).
+  - **Cutoffs:** opening and closing ranks per round.
+  - **Allotment:** a live rank tape, one cell per candidate in merit order.
+  - **How it works, Simulator** (E3), **FAQ** and **Service status**.
+- **Candidate portal (`/candidate`):**
+  - **Dashboard:** a six-step progress tracker and "what to do now".
+  - **Choice filling:** reorder by dragging or arrows, versioned saves, lock. A floater's current seat is kept as their last option.
+  - **Allotment & decision:** accept and freeze, accept and float, or surrender.
+  - **Allotment letter:** printable.
+  - **History.**
 
-- Render free instances can take 45–60 s to cold-start. A health probe waits up to 65 s and shows a counter on the overview.
-- A call falls back to a local replica when the network fails, the call times out, the body is not JSON, or the engine returns 5xx or 501. It also falls back on a route-level 404 (endpoint missing). A domain 404 such as "student not found" is shown as a normal error.
-- If a whole engine is down it is marked fallback and re-probed every 45 s. If only one endpoint fails, only that endpoint goes local.
-- **Demo mode** (switch on the overview, the login pages and the portal rail) sends every engine local.
+## Automatic allotment
 
-The replicas follow each engine's contract and keep realistic state in `localStorage`:
+The portal never asks anyone to press "allocate". Each round runs on its calendar:
 
-- **E1:** seed matching `seed-counselling`. It has the 229 official colleges and 2 synthetic colleges × 3 branches × 5 categories × 5 seats. Rounds move DRAFT → OPEN → LOCKED → PROCESSING → COMPLETED → PUBLISHED. Lists use versions and locking. Every decision is audited. Calendar windows are not enforced locally (status rules are), so a full demo runs in minutes.
-- **E2:** processes PROCESSING students in rank order against the local E1. It enforces the same busy, ordering and done rules as the real engine, and supports cancel and resume. If E1 is live, E2 runs E2's synthetic fake workload instead, because the real link needs the worker secret.
-- **E3:** a TypeScript port of the planner covering validation, merit order (rank, then older first), roster eligibility, first-fit by preference and single-pass upgrades.
+1. **Start date:** choice filling opens.
+2. **Choice-filling deadline:** saved lists lock and the round moves to allotment.
+3. **Allotment:** E2 works through every candidate in rank order. Each candidate gets the first programme on their locked list that still has a seat they are eligible for.
+4. **When E2 finishes:** the round is completed and published.
+5. **Decision window:** candidates freeze, float or surrender. When it closes, the next round opens.
 
-To reset the local data, clear the site's `localStorage`.
+With live engines, the counselling backend drives this calendar and the portal reflects it. A browser cannot advance rounds itself without admin credentials or the worker secret.
 
-### Demo accounts (local E1 only)
+## Standby copies and the practice season
 
-| Portal | Sign-in | Password |
-|---|---|---|
-| Counselling office | `demo.admin@counseldesk.example.test` | `demo-admin-2026` |
-| Student | any persona on the student sign-in page (e.g. Aarav Sharma, rank 1) | `demo-student-2026` |
+Each engine is used live while it answers. The footer and `/status` show each one's state.
 
-These accounts exist only in the local replica. On a live E1, use accounts created by its seed script.
+- **Fallback:** a call falls back to a local standby copy when the network fails, the call times out, the body is not JSON, the engine returns 5xx or 501, or the endpoint itself is missing (route-level 404). Render cold starts (45–60 s) are waited out for up to 65 s.
+- **Practice season:** when E1 is on standby, or the practice-season switch on `/status` is on, the whole season runs in the browser (`src/fallback/season.ts`). One tab drives it.
+  - **Calendar:** three rounds with 10-minute choice filling and an 8-minute decision window.
+  - **Colleges and seats:** twelve real participating colleges carry illustrative seats (66 programmes, 858 seats).
+  - **Candidates:** 1,500 candidates fill lists and make decisions the way real ones tend to. Sample candidates are offered on the sign-in page.
+  - **Engines:** the scheduler uses the same E1 rules and the same E2 worker loop as the replicas.
+- **Controls:**
+  - **Skip ahead** in the black practice-season bar brings the next deadline forward.
+  - **Start a new season** (on `/status`) resets everything.
+  - State is stored gzipped in `localStorage`.
 
-## A three-minute demo
-
-1. Turn on **Demo mode**. Sign in to the **Counselling office** and open Round 1 under **Rounds**.
-2. In another tab, sign in as a student. Rank some programmes, save, then lock the list.
-3. Back in the office, click **Add synthetic lists** so the round has a realistic field. Move the round to LOCKED and then PROCESSING.
-4. Go to **Orchestration** and start round 1. Watch the commit tape fill in rank order. When it is COMPLETED, publish the round.
-5. As the student, open the result and accept, release or request an upgrade. Each action prints a receipt carrying the E1 request ID.
-6. Check **Audit log** and **Reconciliation** for the trail. Then use **Simulator** to replay the E3 fixtures, including the upgrade-chain scenario.
+Sample candidate password: `demo-student-2026`.
 
 ## Layout
 
 ```
 src/
   api/          transport, engine status, sessions, typed clients, errors
-  fallback/     local replicas of E1, E2, E3 (+ seed data)
-  components/   UI kit, status marks, engine board, layouts
-  pages/        public/, student/, admin/, Login
-  lib/          formatting, async hook, catalogue index, E3 context builder
+  fallback/     standby copies of E1, E2, E3, the automatic season, seed data
+  components/   site shell, UI kit, status marks, service board
+  pages/        public/, candidate/
+  lib/          season stage and countdowns, candidate hook, catalogue index, formatting
 ```
 
 Design notes are in [DESIGN.md](DESIGN.md); product context is in [PRODUCT.md](PRODUCT.md).

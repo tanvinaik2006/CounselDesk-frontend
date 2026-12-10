@@ -23,7 +23,7 @@ export const config = {
 }
 
 export const engineMeta: Record<EngineId, { name: string; short: string; role: string; healthPath: string }> = {
-  e1: { name: 'DBMS engine', short: 'E1', role: 'Accounts, catalogue, preferences, decisions, audit', healthPath: '/health/ready' },
-  e2: { name: 'Concurrency engine', short: 'E2', role: 'Runs allocation rounds in rank order', healthPath: '/health' },
-  e3: { name: 'Allocation planner', short: 'E3', role: 'Deterministic allocation and what-if simulation', healthPath: '/health' },
+  e1: { name: 'Records service', short: 'E1', role: 'Candidates, colleges, seats, choice lists, decisions and the audit trail (DBMS engine)', healthPath: '/health/ready' },
+  e2: { name: 'Allotment service', short: 'E2', role: 'Runs each round’s allotment in rank order with a worker pool (concurrency engine)', healthPath: '/health' },
+  e3: { name: 'Planning service', short: 'E3', role: 'Deterministic allotment planning behind the simulator (DSA engine)', healthPath: '/health' },
 }

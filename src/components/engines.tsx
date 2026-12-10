@@ -19,9 +19,9 @@ function useSecondsSince(since?: number) {
 }
 
 export function modeLabel(state: EngineState, demo: boolean) {
-  if (demo) return 'Local fallback'
+  if (demo) return 'Practice season'
   if (state.mode === 'live') return state.localEndpoints.length ? 'Live, partly local' : 'Live'
-  if (state.mode === 'fallback') return 'Local fallback'
+  if (state.mode === 'fallback') return 'Standby copy'
   return 'Connecting'
 }
 
@@ -59,8 +59,8 @@ export function DemoModeSwitch() {
   return (
     <label className="flex cursor-pointer items-center justify-between gap-3 text-xs">
       <span>
-        <span className="font-semibold text-ink">Demo mode</span>
-        <span className="block text-ink-3">Run every engine locally</span>
+        <span className="font-semibold text-ink">Practice season</span>
+        <span className="block text-ink-3">Run the whole season in this browser, even when the services are up</span>
       </span>
       <input
         type="checkbox"
@@ -81,7 +81,7 @@ export function DemoModeSwitch() {
 export function EngineBoard() {
   const { engines, demoMode } = useEngines()
   return (
-    <div className="divide-y divide-rule">
+    <div className="divide-y divide-rule rounded-lg border border-rule bg-paper">
       {ids.map((id) => (
         <EngineRow key={id} id={id} state={engines[id]} demo={demoMode} />
       ))}
@@ -96,7 +96,7 @@ function EngineRow({ id, state, demo }: { id: EngineId; state: EngineState; demo
   const checking = !demo && state.mode === 'checking'
   const meta = engineMeta[id]
   return (
-    <div className="grid gap-3 px-4 py-3.5 sm:grid-cols-[10rem_1fr_auto] sm:items-center">
+    <div className="grid gap-3 px-4 py-3.5 sm:grid-cols-[16rem_1fr_auto] sm:items-center">
       <div>
         <p className="text-sm font-bold">
           {meta.short} · {meta.name}
@@ -107,23 +107,23 @@ function EngineRow({ id, state, demo }: { id: EngineId; state: EngineState; demo
         <div className="flex items-center gap-2">
           <Mark tone={live ? 'ok' : checking ? 'info' : 'warn'} fill={live ? 'filled' : 'hollow'} className={checking ? 'animate-pulse' : undefined} />
           <span className={cn('text-sm font-semibold', live ? 'text-ok' : checking ? 'text-cornflower-ink' : 'text-warn')}>
-            {checking ? `Waking up · ${seconds}s` : demo ? 'Local fallback (demo mode)' : live ? 'Live' : 'Local fallback'}
+            {checking ? `Waking up · ${seconds}s` : demo ? 'Practice season' : live ? 'Running' : 'Standby copy'}
           </span>
           {live && state.latencyMs !== undefined && <span className="text-xs text-ink-3">{state.latencyMs} ms health check</span>}
         </div>
         <p className="mt-1 text-xs text-ink-2">
           {checking ? (
             seconds > 5 ? (
-              <>Free Render services sleep when idle and can take up to a minute to wake. Requests wait for it and switch to the local copy if it does not answer within {config.coldStartTimeoutMs / 1000} s.</>
+              <>This service sleeps when idle and can take up to a minute to wake. The portal waits, and switches to the standby copy if it does not answer within {config.coldStartTimeoutMs / 1000} s.</>
             ) : (
               <>Checking <span className="font-mono">{meta.healthPath}</span></>
             )
           ) : demo ? (
-            'Demo mode is on, so this engine’s contract is served by the local replica in your browser.'
+            'The practice season is on, so a standby copy in this browser answers for this service.'
           ) : live ? (
-            state.localEndpoints.length ? `Served locally: ${state.localEndpoints.join(', ')}` : `Answering at ${config.baseUrl[id]}`
+            state.localEndpoints.length ? `Standby copy answers for: ${state.localEndpoints.join(', ')}` : `Answering at ${config.baseUrl[id]}`
           ) : (
-            <>{state.reason} The local replica follows the same contract. Checked again every {config.reprobeMs / 1000} s.</>
+            <>{state.reason} A standby copy with the same rules is answering instead. Checked again every {config.reprobeMs / 1000} s.</>
           )}
         </p>
       </div>

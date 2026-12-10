@@ -1,14 +1,14 @@
 # DESIGN.md — CounselDesk
 
-Direction: **Triplicate form.** CounselDesk is designed like a carbonless counselling challan. Each audience gets its own copy in its own paper colour, and every committed action prints a receipt. Mode: Operate, desktop first.
+Direction: **Triplicate form.** CounselDesk is a public counselling website with a candidate portal, designed like a carbonless counselling challan. The public site is on Canvas, the candidate's copy is Pear, and calendars and reference panels are Mist. Every committed action prints an acknowledgement slip. The engines stay behind the scenes: they appear only on the service status page and in a short "behind the scenes" note. Mode: Operate (portal) and Read (information pages), desktop first.
 
 ## Palette (pinned by the product owner)
 
 | Token | Hex | Role |
 |---|---|---|
 | `canvas` | `#FBFBF8` | Page ground, public copy |
-| `mist` | `#DBE3E9` | Office copy (admin shell) |
-| `pear` | `#E1E5AC` | Student copy (student shell) |
+| `mist` | `#DBE3E9` | Calendars, reference panels, seat matrix college rows |
+| `pear` | `#E1E5AC` | The candidate's copy: candidate band, held seat, sample candidates |
 | `cornflower` | `#6AA6DA` | Selection, progress, focus ring. Always paired with black text, never used for body text |
 | `ink` | `#000000` | Text, primary buttons |
 
@@ -41,17 +41,22 @@ The colour comes from the state tone, so it is never the only signal. `Lifecycle
 
 - Cards are 1px `rule` hairlines on white with `radius-lg`. There are no shadows, except `shadow-slip` on receipts.
 - Tables are dense: uppercase 2xs heads, hairline rows, numbers right-aligned.
-- Portal shell: a coloured rail (Pear or Mist) holding nav, engine strip, demo switch and account, plus a thin tinted band with the year and session route. The content column scrolls on its own.
-- The demo banner is a black bar across the top whenever demo mode is on.
+- Site shell: a Canvas header with counselling navigation and one black call to action ("Candidate login" or "My counselling"), and a paper footer with a quiet service-status dot.
+- Candidate area: a full-width Pear band with the candidate's name, application number and tabbed sections.
+- Practice season: a slim black bar across the top showing the next milestone, a countdown and "Skip ahead".
 
 ## Signature elements
 
-- **Carbon receipt:** printed after every committed action (save, lock, decide, transition). It carries the E1 request ID as its serial number, a timestamp, and whether a live engine or a local replica served it.
-- **Commit tape** (Orchestration): one cell per E2 commit, in commit order, filled by outcome.
-- **Upgrade chain** (Simulator): bordered steps showing how a freed seat moves down merit order.
+- **Acknowledgement slip:** printed after every committed action (save, lock, decide). Its acknowledgement number is the request ID that E1 records in its audit trail.
+- **Rank tape** (Allotment): one 7px cell per candidate in merit order. Filled means a seat was allotted, hollow means none, faint means waiting.
+- **Stage hero** (Home): the season's current stage in the page's largest type, with a countdown to the next automatic step.
+- **Progress tracker** (Dashboard): six cells from Registered to Report to college. Black for done, Cornflower for the current step.
+- **Upgrade chain** (Simulator): bordered steps showing how a freed seat moves down the merit order.
+- **Allotment letter:** a printable document; site chrome is hidden in print.
 
 ## Interaction
 
-- Two-step confirmation for irreversible actions (lock list, release seat).
+- Two-step confirmation for irreversible actions (lock choices, surrender seat).
+- Language is counselling language: choice filling, lock, allotment, freeze, float, surrender, cutoffs. Engine names never appear in candidate flows.
 - Version conflicts reload the list and say why.
 - Focus is a 2px cornflower ring. Motion is limited to the receipt slip-in and skeleton shimmer, and both are disabled under `prefers-reduced-motion`.

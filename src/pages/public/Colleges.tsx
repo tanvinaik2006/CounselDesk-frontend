@@ -32,7 +32,7 @@ export function Colleges() {
     <>
       <PageHeader
         title="Colleges"
-        description="Active institutions from E1: the 229 Karnataka listings transcribed from notification ED 101 TEC 2026, plus two synthetic demo colleges that carry this year’s programmes and seats."
+        description="Institutions taking part in this year’s counselling, from the official list of participating colleges. Open a college to see its programmes and seats."
       />
       <Section flush>
         <form
@@ -84,7 +84,7 @@ export function Colleges() {
                 {!list.data || (list.loading && !list.data) ? (
                   <SkeletonRows rows={10} cols={5} />
                 ) : list.data.data.items.length === 0 ? (
-                  <tr><Td colSpan={5} className="py-6 text-ink-2">No active college matches these filters. Location must match exactly as E1 stores it.</Td></tr>
+                  <tr><Td colSpan={5} className="py-6 text-ink-2">No college matches these filters. Try the location exactly as listed, for example Bangalore or Mysore.</Td></tr>
                 ) : (
                   list.data.data.items.map((c) => (
                     <tr key={c._id} className="hover:bg-canvas">

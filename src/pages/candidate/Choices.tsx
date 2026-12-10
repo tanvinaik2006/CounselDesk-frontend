@@ -1,11 +1,13 @@
-import { ArrowDown, ArrowLeft, ArrowUp, GripVertical, Lock, Plus, Search, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Copy, GripVertical, Lock, Plus, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import type { Allocation, Round } from '../../api/types'
+import { useCandidate } from '../../lib/candidate'
+import { countdown, useNow } from '../../lib/season'
 import { catalogue, student } from '../../api/clients'
 import { describeError, isApiError } from '../../api/errors'
 import { useSession } from '../../api/session'
 import type { PreferenceList } from '../../api/types'
-import { RoundStatusMark } from '../../components/status'
 import { Button, EmptyState, ErrorNotice, Notice, PageHeader, Receipt, Section, SkeletonBlock, StatusMark, type ReceiptData } from '../../components/ui'
 import { config } from '../../config'
 import { invalidateCatalogue, useCatalogueIndex } from '../../lib/catalogueIndex'
@@ -25,9 +27,25 @@ async function loadList(roundId: string): Promise<PreferenceList | null> {
 
 const categoryOrder = ['OPEN', 'OBC', 'EWS', 'SC', 'ST']
 
-export function Preferences() {
-  const { roundId = '' } = useParams()
+/** Choice filling for the open round, or a read-only view of the latest list. */
+export function Choices() {
+  const { roundId: param } = useParams()
+  const { rounds, stage, held } = useCandidate()
+  if (!rounds.data || !stage) return <SkeletonBlock lines={6} />
+  const open = rounds.data.find((r) => r.status === 'OPEN')
+  const latest = [...rounds.data].reverse().find((r) => r.status !== 'DRAFT')
+  const round = (param && rounds.data.find((r) => r._id === param)) || open || latest
+  if (!round) {
+    const first = rounds.data[0]
+    return <EmptyState title="Choice filling has not opened yet">{first ? `${first.name} choice filling opens ${fmt.dateTime(first.startDate)}.` : 'The schedule has not been announced.'}</EmptyState>
+  }
+  const previous = rounds.data.find((r) => r.roundNumber === round.roundNumber - 1)
+  return <ChoiceList key={round._id} roundId={round._id} previous={previous} held={held} others={rounds.data.filter((r) => r._id !== round._id && r.status !== 'DRAFT')} />
+}
+
+function ChoiceList({ roundId, previous, held, others }: { roundId: string; previous?: Round; held?: Allocation; others: Round[] }) {
   const session = useSession('student')!
+  const now = useNow(1000)
   const year = session.account.academicYear ?? config.academicYear
   const round = useAsync(() => catalogue.round(roundId).then((r) => r.data), [roundId])
   const server = useAsync(() => loadList(roundId), [roundId, session.route])
@@ -48,7 +66,10 @@ export function Preferences() {
   }, [server.data])
 
   const list = server.data ?? null
-  const editable = round.data?.status === 'OPEN' && !list?.locked
+  const frozen = held?.status === 'ACCEPTED'
+  const floating = held?.status === 'UPGRADE_REQUESTED'
+  const editable = round.data?.status === 'OPEN' && !list?.locked && !frozen
+  const heldPool = held ? index.data?.poolById.get(held.seatMatrix) : undefined
   const chosen = new Set(draft.map((c) => c.branch))
   const available = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -71,6 +92,23 @@ export function Preferences() {
     change(next)
   }
 
+  async function copyPrevious() {
+    if (!previous) return
+    setError(null)
+    try {
+      const old = await loadList(previous._id)
+      const heldBranch = held ? index.data?.poolById.get(held.seatMatrix)?.branch._id : undefined
+      let choices = (old?.choices ?? []).map((c) => ({ college: c.college, branch: c.branch }))
+      if (floating && heldBranch) {
+        const cut = choices.findIndex((c) => c.branch === heldBranch)
+        if (cut >= 0) choices = choices.slice(0, cut)
+      }
+      change(choices)
+    } catch (err) {
+      setError(err)
+    }
+  }
+
   async function save() {
     setBusy('save')
     setError(null)
@@ -79,15 +117,15 @@ export function Preferences() {
       server.setData(res.data)
       setDirty(false)
       setReceipt({
-        title: 'Preference list saved',
+        title: 'Choices saved',
         requestId: res.requestId,
         at: Date.now(),
         route: res.route,
         lines: [
           ['Round', round.data?.name ?? '—'],
           ['Choices', String(res.data.choices.length)],
-          ['Version', String(res.data.__v)],
-          ['List', res.data.locked ? 'Locked' : 'Draft, not locked'],
+          ['Status', res.data.locked ? 'Locked' : 'Saved, not locked'],
+          ['Deadline', fmt.dateTime(round.data?.preferenceDeadline)],
         ],
       })
     } catch (err) {
@@ -106,7 +144,7 @@ export function Preferences() {
       setConfirmLock(false)
       invalidateCatalogue()
       setReceipt({
-        title: 'Preference list locked',
+        title: 'Choices locked',
         requestId: res.requestId,
         at: Date.now(),
         route: res.route,
@@ -129,18 +167,20 @@ export function Preferences() {
 
   return (
     <>
-      <Link to="/student" className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-ink-2 hover:text-ink">
-        <ArrowLeft className="size-4" aria-hidden /> Your rounds
-      </Link>
       <PageHeader
-        title={round.data ? `${round.data.name} preferences` : 'Preferences'}
+        title={round.data ? `Choice filling · ${round.data.name}` : 'Choice filling'}
         description={
           round.data && (
-            <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
-              <RoundStatusMark status={round.data.status} />
-              <span>Deadline {fmt.dateTime(round.data.preferenceDeadline)}</span>
-              {list && <span>Version {list.__v}</span>}
+            <span className="inline-flex flex-wrap items-center gap-x-4 gap-y-1">
+              {round.data.status === 'OPEN' ? (
+                <span>Closes {fmt.dateTime(round.data.preferenceDeadline)} · <b className="text-ink tabular-nums">{countdown(round.data.preferenceDeadline, now)}</b> left</span>
+              ) : (
+                <span>Choice filling closed {fmt.dateTime(round.data.preferenceDeadline)}</span>
+              )}
               {list?.locked && <StatusMark tone="ok">Locked {fmt.dateTime(list.lockedAt)}</StatusMark>}
+              {others.length > 0 && (
+                <span className="text-xs">Other rounds: {others.map((r, i) => <span key={r._id}>{i > 0 && ', '}<Link className="link" to={`/candidate/choices/${r._id}`}>{r.name}</Link></span>)}</span>
+              )}
             </span>
           )
         }
@@ -152,11 +192,19 @@ export function Preferences() {
         <SkeletonBlock lines={6} />
       ) : (
         <div className="space-y-5">
-          {!editable && (
-            <Notice tone={list?.locked ? 'ok' : 'neutral'} title={list?.locked ? 'This list is locked.' : round.data!.status === 'DRAFT' ? 'This round has not opened yet.' : 'The preference window for this round is closed.'}>
-              {list?.locked ? 'Allocation reads exactly this order. It cannot change for this round.' : 'You can view your list but not change it.'}
+          {frozen && round.data!.status === 'OPEN' ? (
+            <Notice tone="ok" title="You have accepted and frozen your seat.">You do not take part in this round. {heldPool ? `Your seat: ${heldPool.branch.name}, ${heldPool.college.name}.` : ''}</Notice>
+          ) : !editable && (
+            <Notice tone={list?.locked ? 'ok' : 'neutral'} title={list?.locked ? 'Your choices are locked.' : round.data!.status === 'DRAFT' ? 'This round has not opened yet.' : 'Choice filling for this round has closed.'}>
+              {list?.locked ? 'Allotment uses exactly this order. It cannot change for this round.' : list ? 'You can view your list but not change it.' : 'You did not save choices for this round.'}
             </Notice>
           )}
+          {editable && floating && heldPool && (
+            <Notice tone="info" title="You are floating for an upgrade.">
+              You hold {heldPool.branch.name}, {heldPool.college.name}. Add only programmes you would prefer over it. Your current seat is kept as your last option, and you keep it if nothing above opens up.
+            </Notice>
+          )}
+          {editable && !list?.locked && <p className="text-sm text-ink-2">Save as often as you like. A saved list is locked for you when choice filling closes; unsaved changes are not considered.</p>}
           {err && (
             <Notice
               tone="bad"
@@ -170,14 +218,17 @@ export function Preferences() {
 
           <div className={cn('grid items-start gap-5', editable && 'lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]')}>
             <Section
-              title="Your ranked list"
-              description={editable ? 'First choice at the top. Drag rows or use the arrows.' : undefined}
+              title="Your choices"
+              description={editable ? 'Your first choice at the top. Drag rows or use the arrows to reorder.' : undefined}
               actions={dirty && <StatusMark tone="warn" fill="hollow">Unsaved changes</StatusMark>}
               flush
             >
               {draft.length === 0 ? (
-                <EmptyState title="No programmes ranked yet">
-                  {editable ? 'Add programmes from the list on the right. You can rank as many as you like and reorder them before locking.' : 'You did not submit a list for this round.'}
+                <EmptyState
+                  title="No choices yet"
+                  action={editable && previous ? <Button size="sm" icon={<Copy className="size-3.5" />} onClick={copyPrevious}>Start from my {previous.name} list</Button> : undefined}
+                >
+                  {editable ? 'Add programmes from the list on the right. There is no limit; only the order matters.' : 'You did not save choices for this round.'}
                 </EmptyState>
               ) : (
                 <ol className="divide-y divide-rule">
@@ -198,7 +249,7 @@ export function Preferences() {
                         <span className="grid size-7 shrink-0 place-items-center rounded-sm border border-ink/70 text-xs font-bold tabular-nums">{i + 1}</span>
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold">{info ? info.branch.name : 'Programme'} <span className="font-mono text-xs font-normal text-ink-3">{info?.branch.programCode}</span></p>
-                          <p className="truncate text-xs text-ink-3">{info ? `${info.college.name}, ${info.college.location}` : choice.branch}</p>
+                          <p className="truncate text-xs text-ink-3">{info ? fmt.college(info.college) : choice.branch}</p>
                         </div>
                         {seats !== undefined && <span className="hidden text-xs text-ink-3 sm:block">{seats} open</span>}
                         {editable && (
@@ -216,7 +267,7 @@ export function Preferences() {
               {editable && (
                 <div className="flex flex-wrap items-center gap-2 border-t border-rule bg-canvas px-3 py-3">
                   <Button variant="primary" loading={busy === 'save'} disabled={!dirty || busy !== null} onClick={save}>
-                    Save list
+                    Save choices
                   </Button>
                   {dirty && (
                     <Button variant="quiet" disabled={busy !== null} onClick={() => { setDirty(false); setDraft((list?.choices ?? []).map((c) => ({ college: c.college, branch: c.branch }))) }}>
@@ -226,7 +277,7 @@ export function Preferences() {
                   <div className="ml-auto flex items-center gap-2">
                     {confirmLock ? (
                       <>
-                        <span className="text-xs font-semibold text-ink-2">Lock {draft.length} choices for good?</span>
+                        <span className="text-xs font-semibold text-ink-2">Lock {draft.length} choices? This cannot be undone.</span>
                         <Button variant="primary" icon={<Lock className="size-3.5" />} loading={busy === 'lock'} onClick={lock}>Lock now</Button>
                         <Button variant="quiet" onClick={() => setConfirmLock(false)}>Cancel</Button>
                       </>
@@ -237,7 +288,7 @@ export function Preferences() {
                         title={!list ? 'Save the list first' : dirty ? 'Save your changes first' : undefined}
                         onClick={() => setConfirmLock(true)}
                       >
-                        Lock list
+                        Lock choices
                       </Button>
                     )}
                   </div>
@@ -246,7 +297,7 @@ export function Preferences() {
             </Section>
 
             {editable && (
-              <Section title="Add programmes" description={`${index.data!.offered.length} programmes have seats this year`} flush>
+              <Section title="Add programmes" description={`${index.data!.offered.length} programmes with seats this year`} flush>
                 <div className="border-b border-rule p-3">
                   <label className="relative block">
                     <span className="sr-only">Search programmes</span>

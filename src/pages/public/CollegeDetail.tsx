@@ -37,14 +37,14 @@ export function CollegeDetail() {
                   ['Kind', data.data.college.institutionKind ? fmt.enumLabel(data.data.college.institutionKind) : '—'],
                   ['State', data.data.college.state ?? '—'],
                   ['Code', <span className="font-mono text-xs">{data.data.college.collegeCode}</span>],
-                  ['Matrix listings', data.data.college.matrixListings.length ? data.data.college.matrixListings.map((m) => `${m.annexure}-${m.serialNumber} (p. ${m.pdfPage})`).join(', ') : 'None'],
+                  ['Notification reference', data.data.college.matrixListings.length ? data.data.college.matrixListings.map((m) => `${m.annexure}-${m.serialNumber} (p. ${m.pdfPage})`).join(', ') : 'None'],
                 ]}
               />
             </Section>
             <Section title={`Programmes and seats, ${fmt.year(config.academicYear)}`} flush>
               {data.data.branches.length === 0 ? (
                 <p className="p-4 text-sm text-ink-2">
-                  E1 holds no programmes for this college yet. Official programmes, quotas and capacities have not been imported; only the synthetic demo colleges carry seats.
+                  This college has no programmes in this year’s seat matrix.
                 </p>
               ) : (
                 <Table caption="Programmes">

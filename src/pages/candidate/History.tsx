@@ -8,7 +8,7 @@ import { useCatalogueIndex } from '../../lib/catalogueIndex'
 import { fmt } from '../../lib/format'
 import { useAsync } from '../../lib/useAsync'
 
-export function Allocations() {
+export function History() {
   const session = useSession('student')!
   const year = session.account.academicYear ?? config.academicYear
   const [page, setPage] = useState(1)
@@ -19,13 +19,13 @@ export function Allocations() {
 
   return (
     <>
-      <PageHeader title="Allocation history" description="Every seat you have been allotted in a published round, oldest first. An upgrade replaces the earlier seat, which shows as upgraded away." />
+      <PageHeader title="Allotment history" description="Every seat you have been allotted, oldest first. When you are upgraded, the earlier seat shows as upgraded and the new one takes its place." />
       <Section flush>
         {list.error ? (
           <div className="p-4"><ErrorNotice error={list.error} onRetry={list.reload} /></div>
         ) : (
           <>
-            <Table caption="Allocation history">
+            <Table caption="Allotment history">
               <thead>
                 <tr>
                   <Th>Round</Th>
@@ -33,7 +33,7 @@ export function Allocations() {
                   <Th>Category</Th>
                   <Th align="right">Choice</Th>
                   <Th align="right">Rank</Th>
-                  <Th>Status</Th>
+                  <Th>Decision</Th>
                   <Th>Allotted</Th>
                 </tr>
               </thead>

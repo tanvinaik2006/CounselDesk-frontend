@@ -18,11 +18,11 @@ import { engineStore } from '../api/engines'
 import { getDb } from './db'
 import { pendingStudents, processStudent } from './e1'
 
-const KEY = 'counseldesk.fallback.e2.v1'
+const KEY = 'counseldesk.fallback.e2.v2'
 const QUEUE_CAPACITY = 64
 const WORKERS = 8
 const TICK_MS = 110
-const COMMITS_PER_TICK = 3
+const COMMITS_PER_TICK = 8
 
 type Workload = 'linked' | 'synthetic'
 
@@ -197,8 +197,25 @@ function run(round: number) {
   timers.set(round, setInterval(() => void tick(round), TICK_MS))
 }
 
-// Resume rounds that were running when the page was last closed.
-for (const r of Object.values(state.rounds)) if (r.status.state === 'RUNNING') run(r.status.round)
+// Resume rounds that were running when the page was last closed. A linked
+// run re-reads its queue from E1, which is the record of who is done.
+for (const r of Object.values(state.rounds)) {
+  if (r.status.state !== 'RUNNING') continue
+  if (r.workload === 'linked' && r.e1RoundId) {
+    void pendingStudents(r.e1RoundId)
+      .then((pending) => {
+        const open = new Set(pending.map((p) => p._id))
+        r.queue = pending.map((p) => p._id)
+        r.results = r.results.filter((x) => x.outcome !== 'FAILED' && !open.has(x.studentId))
+        r.status = {
+          ...r.status, total: r.results.length + r.queue.length, processed: r.results.length, failed: 0,
+          allotted: r.results.filter((x) => x.outcome === 'ALLOTTED').length, unallocated: r.results.filter((x) => x.outcome === 'UNALLOCATED').length,
+        }
+        run(r.status.round)
+      })
+      .catch(() => finish(r, 'FAILED', 'Could not resume: E1 round is not processing'))
+  } else run(r.status.round)
+}
 
 // ---------- HTTP surface ----------
 
@@ -266,6 +283,24 @@ async function start(n: number) {
   save()
   run(n)
   return status
+}
+
+// ---------- the automatic season ----------
+
+/** Start (or resume) a round on the local E2, as the season scheduler does. */
+export function startLocalRound(n: number) {
+  return start(n)
+}
+
+/** The local E2's view of a round, and which E1 round it is linked to. */
+export function localRound(n: number): { status: E2RoundStatus; e1RoundId?: string } {
+  const run = state.rounds[n]
+  return { status: run?.status ?? notStarted(n), e1RoundId: run?.e1RoundId }
+}
+
+/** Committed results of a local run, in commit (rank) order. */
+export function localResults(n: number): E2Result[] {
+  return state.rounds[n]?.results ?? []
 }
 
 function requireStarted(n: number) {

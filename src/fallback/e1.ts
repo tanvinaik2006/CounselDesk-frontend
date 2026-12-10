@@ -1,13 +1,13 @@
 // Local replica of E1's HTTP API. Each handler follows the matching E1
 // service: same routes, validation, state rules, error codes and response
-// shapes. One documented difference: calendar windows (start date,
-// preference deadline, end date) are not enforced, so a full three-round demo
-// can run in minutes. Status rules (DRAFT → … → PUBLISHED) are enforced.
+// shapes. Round status rules (DRAFT → … → PUBLISHED) are enforced here; the
+// calendar is driven by src/fallback/season.ts, which advances rounds when
+// their dates arrive, as the counselling backend does in production.
 import type { MockRequest, RawResponse } from '../api/transport'
 import type { Account, Allocation, AuditAction, PreferenceList, RoundStatus } from '../api/types'
 import {
   type AdminDoc, type Db, type ResultDoc, type RoundDoc, type StudentDoc,
-  digest, getDb, objectId, persist, token, transaction,
+  PROGRAMMES, SEAT_COLLEGES, digest, getDb, mulberry32, objectId, persist, token, transaction,
 } from './db'
 
 const ACCESS_MS = 15 * 60_000
@@ -657,34 +657,37 @@ const NEXT: Partial<Record<RoundStatus, RoundStatus>> = { DRAFT: 'OPEN', OPEN: '
 async function transition(actor: Actor, roundId: string, body: unknown, requestId: string) {
   const input = strict(body, ['status'], ['status'])
   if (!['OPEN', 'LOCKED', 'PROCESSING', 'COMPLETED', 'PUBLISHED'].includes(input.status as string)) throw invalid()
-  const status = input.status as RoundStatus
   return transaction((db) => {
-    const round = get(db.rounds, roundId, 'Round')
     requireAdmin(db, actor)
-    if (round.status === status) return { ...round }
-    need(NEXT[round.status] === status, 'INVALID_TRANSITION', 'Round transitions must follow DRAFT → OPEN → LOCKED → PROCESSING → COMPLETED → PUBLISHED')
-    const year = round.academicYear
-    if (status === 'OPEN') {
-      need(!db.rounds.some((r) => r.academicYear === year && r.roundNumber > round.roundNumber && r.status !== 'DRAFT'), 'LATER_ROUND_STARTED', 'A later round has already started')
-      const rules = get(db.ruleSets, round.ruleSet, 'RuleSet')
-      need(rules.academicYear === year, 'YEAR_MISMATCH', 'Rule set belongs to another academic year')
-      if (round.roundNumber > 1) {
-        const previous = db.rounds.find((r) => r.academicYear === year && r.roundNumber === round.roundNumber - 1)
-        need(previous?.status === 'PUBLISHED', 'PREVIOUS_ROUND_OPEN', 'Previous round must be published and its decision window closed')
-      }
-      need(!db.rounds.some((r) => r.academicYear === year && r._id !== round._id && ['OPEN', 'LOCKED', 'PROCESSING', 'COMPLETED'].includes(r.status)), 'ROUND_ALREADY_OPEN', 'Another round is active')
-    }
-    if (status === 'COMPLETED' || status === 'PUBLISHED') {
-      const processed = new Set(db.results.filter((r) => r.round === roundId && r.outcome !== 'FAILED').map((r) => r.student))
-      const missing = db.students.some((s) => s.academicYear === year && s.status !== 'WITHDRAWN' && !processed.has(s._id))
-      const failed = db.results.some((r) => r.round === roundId && r.outcome === 'FAILED')
-      need(!missing && !failed, 'ROUND_INCOMPLETE', 'Every participating student must have a successful round outcome')
-    }
-    round.status = status
-    if (status === 'PUBLISHED') round.publishedAt = new Date().toISOString()
-    audit(db, actor, 'ROUND_STATUS_CHANGED', { round: roundId, summary: `Round changed to ${status}` }, requestId)
-    return { ...round }
+    return applyTransition(db, actor, roundId, input.status as RoundStatus, requestId)
   })
+}
+
+function applyTransition(db: Db, actor: Actor | { type: 'SYSTEM' }, roundId: string, status: RoundStatus, requestId: string) {
+  const round = get(db.rounds, roundId, 'Round')
+  if (round.status === status) return { ...round }
+  need(NEXT[round.status] === status, 'INVALID_TRANSITION', 'Round transitions must follow DRAFT → OPEN → LOCKED → PROCESSING → COMPLETED → PUBLISHED')
+  const year = round.academicYear
+  if (status === 'OPEN') {
+    need(!db.rounds.some((r) => r.academicYear === year && r.roundNumber > round.roundNumber && r.status !== 'DRAFT'), 'LATER_ROUND_STARTED', 'A later round has already started')
+    const rules = get(db.ruleSets, round.ruleSet, 'RuleSet')
+    need(rules.academicYear === year, 'YEAR_MISMATCH', 'Rule set belongs to another academic year')
+    if (round.roundNumber > 1) {
+      const previous = db.rounds.find((r) => r.academicYear === year && r.roundNumber === round.roundNumber - 1)
+      need(previous?.status === 'PUBLISHED', 'PREVIOUS_ROUND_OPEN', 'Previous round must be published and its decision window closed')
+    }
+    need(!db.rounds.some((r) => r.academicYear === year && r._id !== round._id && ['OPEN', 'LOCKED', 'PROCESSING', 'COMPLETED'].includes(r.status)), 'ROUND_ALREADY_OPEN', 'Another round is active')
+  }
+  if (status === 'COMPLETED' || status === 'PUBLISHED') {
+    const processed = new Set(db.results.filter((r) => r.round === roundId && r.outcome !== 'FAILED').map((r) => r.student))
+    const missing = db.students.some((s) => s.academicYear === year && s.status !== 'WITHDRAWN' && !processed.has(s._id))
+    const failed = db.results.some((r) => r.round === roundId && r.outcome === 'FAILED')
+    need(!missing && !failed, 'ROUND_INCOMPLETE', 'Every participating student must have a successful round outcome')
+  }
+  round.status = status
+  if (status === 'PUBLISHED') round.publishedAt = new Date().toISOString()
+  audit(db, actor, 'ROUND_STATUS_CHANGED', { round: roundId, summary: `Round changed to ${status}` }, requestId)
+  return { ...round }
 }
 
 async function auditHistory(actor: Actor, query: MockRequest['query']) {
@@ -726,30 +729,54 @@ async function reconcile(actor: Actor, query: MockRequest['query']) {
   return { consistent: issues.length === 0, capacities, issues }
 }
 
-// ---------- local demo tools (not part of E1's API) ----------
+// ---------- the automatic season (not part of E1's API) ----------
+// In production the counselling backend advances rounds on its calendar and
+// E2 allocates. While E1 runs locally, src/fallback/season.ts plays that part
+// through these functions. Sample candidates are never acted for.
+
+/** The scheduler's round transition: same rules as the admin route. */
+export async function systemTransition(roundId: string, status: RoundStatus) {
+  return transaction((db) => applyTransition(db, { type: 'SYSTEM' }, roundId, status, `season-${status.toLowerCase()}-${roundId.slice(-6)}`))
+}
 
 /**
- * Give synthetic students locked preference lists for an OPEN round, so a
- * local allocation run has competition. Only used from the admin demo panel
- * while E1 runs on the local fallback; the result is labelled synthetic.
+ * Lists for every non-sample candidate when a round opens. Candidates rank
+ * programmes by college standing and branch with personal noise; a candidate
+ * floating for an upgrade lists only programmes above the seat they hold,
+ * which stays as the last option.
  */
-export async function fillSyntheticPreferences(roundId: string, share = 0.8) {
+export async function fillSeasonLists(roundId: string) {
   return transaction((db) => {
     const round = get(db.rounds, roundId, 'Round')
-    need(round.status === 'OPEN', 'PREFERENCE_WINDOW_CLOSED', 'Synthetic lists can only be added while the round is OPEN')
+    need(round.status === 'OPEN', 'PREFERENCE_WINDOW_CLOSED', 'Lists can only be filled while the round is OPEN')
     const offered = db.branches.filter((b) => db.pools.some((p) => p.branch === b._id && p.academicYear === round.academicYear))
+    const collegeTier = new Map(db.colleges.map((c) => [c._id, SEAT_COLLEGES.indexOf(c.collegeCode)]))
+    const branchTier = (b: { programCode: string }) => PROGRAMMES.findIndex(([code]) => code === b.programCode)
+    const previous = db.rounds.find((r) => r.academicYear === round.academicYear && r.roundNumber === round.roundNumber - 1)
+    const now = new Date().toISOString()
     let added = 0
     for (const student of db.students) {
-      if (student.academicYear !== round.academicYear || db.preferences.some((p) => p.student === student._id && p.round === roundId)) continue
-      // Deterministic per student so reruns are reproducible.
-      const seed = student.rank * 9301 + round.roundNumber * 49297
-      if ((seed % 233280) / 233280 > share) continue
-      const ordered = [...offered].sort((a, b) => ((seed + a._id.charCodeAt(23) * 31) % 97) - ((seed + b._id.charCodeAt(23) * 31) % 97))
-      const count = 2 + (student.rank % 3)
-      const now = new Date().toISOString()
+      if (student.sample || student.academicYear !== round.academicYear || student.status === 'WITHDRAWN') continue
+      if (db.preferences.some((p) => p.student === student._id && p.round === roundId)) continue
+      const random = mulberry32(student.rank * 7919 + round.roundNumber * 104729)
+      const { allocation: held } = heldSeat(db, student)
+      let choices: { college: string; branch: string }[]
+      if (held) {
+        if (held.status !== 'UPGRADE_REQUESTED') continue
+        const heldPool = get(db.pools, held.seatMatrix, 'SeatMatrix')
+        const before = previous ? db.preferences.find((p) => p.student === student._id && p.round === previous._id) : undefined
+        const above = (before?.choices ?? []).filter((c) => c.preferenceOrder < held.preferenceOrder && c.branch !== heldPool.branch)
+        choices = [...above.map((c) => ({ college: c.college, branch: c.branch })), { college: heldPool.college, branch: heldPool.branch }]
+      } else {
+        if (random() > (round.roundNumber === 1 ? 0.94 : 0.8)) continue
+        const taste = random() * 1.5
+        const scored = offered.map((b) => ({ b, score: (collegeTier.get(b.college) ?? 12) * (0.8 + taste) + branchTier(b) * (1.6 - taste) + random() * 5 }))
+        scored.sort((x, y) => x.score - y.score)
+        choices = scored.slice(0, 6 + Math.floor(random() * 8)).map(({ b }) => ({ college: b.college, branch: b._id }))
+      }
       db.preferences.push({
         _id: objectId(), student: student._id, round: roundId, academicYear: round.academicYear,
-        choices: ordered.slice(0, count).map((b, i) => ({ _id: objectId(), college: b.college, branch: b._id, preferenceOrder: i + 1 })),
+        choices: choices.map((c, i) => ({ college: c.college, branch: c.branch, preferenceOrder: i + 1 })),
         locked: true, submittedAt: now, lockedAt: now, __v: 0,
       })
       added++
@@ -758,13 +785,135 @@ export async function fillSyntheticPreferences(roundId: string, share = 0.8) {
   })
 }
 
-/** Demo personas for the fallback login pages. */
-export async function demoStudents(limit = 6) {
+/**
+ * At the choice-filling deadline: saved lists are locked as they stand, and a
+ * candidate floating for an upgrade keeps the seat they hold as their last
+ * option (E1 needs it in the list to compare against).
+ */
+export async function closeChoiceFilling(roundId: string) {
+  return transaction((db) => {
+    get(db.rounds, roundId, 'Round')
+    const now = new Date().toISOString()
+    for (const list of db.preferences.filter((p) => p.round === roundId)) {
+      const student = db.students.find((s) => s._id === list.student)
+      if (!student) continue
+      const { allocation: held } = heldSeat(db, student)
+      if (held?.status === 'UPGRADE_REQUESTED') {
+        const pool = get(db.pools, held.seatMatrix, 'SeatMatrix')
+        if (!list.choices.some((c) => c.branch === pool.branch)) {
+          list.choices.push({ _id: objectId(), college: pool.college, branch: pool.branch, preferenceOrder: list.choices.length + 1 })
+        }
+      }
+      if (!list.locked) {
+        list.locked = true
+        list.lockedAt = now
+        audit(db, { type: 'SYSTEM' }, 'PREFERENCES_LOCKED', { student: list.student, round: roundId, summary: 'Saved list locked at the deadline' }, `season-lock-${list._id.slice(-6)}`)
+      }
+    }
+  })
+}
+
+/** Candidates (never the samples) answer their allotment the way real ones tend to. */
+export async function simulateDecisions(roundId: string) {
+  return transaction((db) => {
+    const round = get(db.rounds, roundId, 'Round')
+    for (const allocation of db.allocations.filter((a) => a.round === roundId && a.status === 'ALLOTTED')) {
+      const student = db.students.find((s) => s._id === allocation.student)
+      if (!student || student.sample) continue
+      const u = mulberry32(student.rank * 31 + round.roundNumber)()
+      let action: 'ACCEPT' | 'RELEASE' | 'REQUEST_UPGRADE' = 'ACCEPT'
+      if (allocation.preferenceOrder > 1) {
+        if (round.allowUpgrade) action = u < 0.45 ? 'ACCEPT' : u < 0.85 ? 'REQUEST_UPGRADE' : 'RELEASE'
+        else action = u < 0.85 ? 'ACCEPT' : 'RELEASE'
+      } else if (u > 0.95) action = 'RELEASE'
+      if (action === 'RELEASE') {
+        const pool = get(db.pools, allocation.seatMatrix, 'SeatMatrix')
+        pool.availableSeats += 1
+        db.holdings = db.holdings.filter((h) => h.allocation !== allocation._id)
+        student.status = student.verificationStatus === 'VERIFIED' ? 'ELIGIBLE' : 'REGISTERED'
+        allocation.status = 'RELEASED'
+      } else if (action === 'REQUEST_UPGRADE') {
+        allocation.status = 'UPGRADE_REQUESTED'
+      } else {
+        allocation.status = 'ACCEPTED'
+        student.status = 'ACCEPTED'
+      }
+      const event = ({ ACCEPT: 'SEAT_ACCEPTED', RELEASE: 'SEAT_RELEASED', REQUEST_UPGRADE: 'UPGRADE_REQUESTED' } as const)[action]
+      audit(db, { type: 'Student', id: student._id }, event, { student: student._id, round: roundId, allocation: allocation._id, summary: `Student action: ${action}` }, `season-decide-${allocation._id.slice(-6)}`)
+    }
+  })
+}
+
+export interface CutoffRow {
+  round: number
+  college: { _id: string; name: string; location: string; collegeCode: string }
+  branch: { _id: string; name: string; programCode: string }
+  category: string
+  seats: number
+  allotted: number
+  openingRank: number
+  closingRank: number
+}
+
+/** Opening and closing ranks per seat pool for each published round. */
+export async function localCutoffs(academicYear: number): Promise<CutoffRow[]> {
+  const db = await getDb()
+  const rows: CutoffRow[] = []
+  for (const round of db.rounds.filter((r) => r.academicYear === academicYear && r.status === 'PUBLISHED')) {
+    const byPool = new Map<string, number[]>()
+    for (const a of db.allocations.filter((x) => x.round === round._id)) {
+      const list = byPool.get(a.seatMatrix) ?? []
+      list.push(a.rankSnapshot)
+      byPool.set(a.seatMatrix, list)
+    }
+    for (const [poolId, ranks] of byPool) {
+      const pool = db.pools.find((p) => p._id === poolId)
+      const college = pool && db.colleges.find((c) => c._id === pool.college)
+      const branch = pool && db.branches.find((b) => b._id === pool.branch)
+      if (!pool || !college || !branch) continue
+      rows.push({
+        round: round.roundNumber,
+        college: { _id: college._id, name: college.name, location: college.location, collegeCode: college.collegeCode },
+        branch: { _id: branch._id, name: branch.name, programCode: branch.programCode },
+        category: pool.category,
+        seats: pool.totalSeats,
+        allotted: ranks.length,
+        openingRank: Math.min(...ranks),
+        closingRank: Math.max(...ranks),
+      })
+    }
+  }
+  return rows
+}
+
+/** Headline numbers for the public site. */
+export async function localSeasonStats(academicYear: number) {
+  const db = await getDb()
+  const pools = db.pools.filter((p) => p.academicYear === academicYear)
+  const active = db.rounds.find((r) => r.academicYear === academicYear && r.status === 'OPEN')
+  return {
+    candidates: db.students.filter((s) => s.academicYear === academicYear).length,
+    verified: db.students.filter((s) => s.academicYear === academicYear && s.verificationStatus === 'VERIFIED').length,
+    seats: pools.reduce((n, p) => n + p.totalSeats, 0),
+    seatsHeld: db.holdings.filter((h) => h.academicYear === academicYear).length,
+    listsLocked: active ? db.preferences.filter((p) => p.round === active._id && p.locked).length : null,
+    accepted: db.allocations.filter((a) => a.academicYear === academicYear && a.status === 'ACCEPTED').length,
+  }
+}
+
+/** A candidate's own profile (E1 has no /me route; used while E1 is local). */
+export async function localCandidate(studentId: string) {
+  const db = await getDb()
+  const s = db.students.find((x) => x._id === studentId)
+  return s ? strip(s) : null
+}
+
+/** Sample candidates for the sign-in page. */
+export async function demoStudents() {
   const db = await getDb()
   return db.students
-    .filter((s) => s.verificationStatus === 'VERIFIED')
-    .slice(0, limit)
-    .map((s) => ({ email: s.email, name: s.name, rank: s.rank, category: s.category, academicYear: s.academicYear }))
+    .filter((s) => s.sample)
+    .map((s) => ({ email: s.email, name: s.name, rank: s.rank, category: s.category, academicYear: s.academicYear, applicationNumber: s.applicationNumber }))
 }
 
 /** Read-only lookups for admin screens while E1 is local (E1 has no list-students route). */

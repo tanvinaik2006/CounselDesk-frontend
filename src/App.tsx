@@ -1,71 +1,53 @@
-import { ArrowLeftRight, BookOpen, ClipboardList, FlaskConical, Gauge, History, Home, Layers, ListOrdered, Scale, ScrollText, Users } from 'lucide-react'
-import { Link, Route, Routes } from 'react-router-dom'
-import { PortalLayout, PublicLayout, type NavItem } from './components/layout'
-import { Login } from './pages/Login'
-import { AdminCatalogue } from './pages/admin/Catalogue'
-import { Audit } from './pages/admin/Audit'
-import { Orchestration } from './pages/admin/Orchestration'
-import { Reconciliation } from './pages/admin/Reconciliation'
-import { AdminRounds } from './pages/admin/Rounds'
-import { Seats } from './pages/admin/Seats'
-import { Simulator } from './pages/admin/Simulator'
-import { AdminStudents } from './pages/admin/Students'
+import { ClipboardList } from 'lucide-react'
+import { Link, Navigate, Route, Routes } from 'react-router-dom'
+import { CandidateLayout, SiteLayout } from './components/site'
+import { AllotmentDecisionPage } from './pages/candidate/AllotmentDecision'
+import { Choices } from './pages/candidate/Choices'
+import { Dashboard } from './pages/candidate/Dashboard'
+import { History } from './pages/candidate/History'
+import { Letter } from './pages/candidate/Letter'
+import { CandidateLogin } from './pages/candidate/Login'
+import { Allotment } from './pages/public/Allotment'
 import { CollegeDetail } from './pages/public/CollegeDetail'
 import { Colleges } from './pages/public/Colleges'
-import { Overview } from './pages/public/Overview'
-import { SeatPools } from './pages/public/SeatPools'
-import { Allocations } from './pages/student/Allocations'
-import { Preferences } from './pages/student/Preferences'
-import { Result } from './pages/student/Result'
-import { StudentHome } from './pages/student/StudentHome'
-
-const icon = 'size-4'
-
-const studentNav: NavItem[] = [
-  { to: '/student', label: 'My rounds', icon: <Home className={icon} />, end: true },
-  { to: '/student/allocations', label: 'Allocation history', icon: <History className={icon} /> },
-  { to: '/seat-pools', label: 'Seat pools', icon: <Layers className={icon} /> },
-]
-
-const adminNav: NavItem[] = [
-  { to: '/admin', label: 'Rounds', icon: <ListOrdered className={icon} />, end: true },
-  { to: '/admin/orchestration', label: 'Orchestration', icon: <Gauge className={icon} /> },
-  { to: '/admin/seats', label: 'Release & upgrade', icon: <ArrowLeftRight className={icon} /> },
-  { to: '/admin/students', label: 'Students', icon: <Users className={icon} /> },
-  { to: '/admin/catalogue', label: 'Catalogue', icon: <BookOpen className={icon} /> },
-  { to: '/admin/simulator', label: 'Simulator', icon: <FlaskConical className={icon} /> },
-  { to: '/admin/reconciliation', label: 'Reconciliation', icon: <Scale className={icon} /> },
-  { to: '/admin/audit', label: 'Audit log', icon: <ScrollText className={icon} /> },
-]
+import { Cutoffs } from './pages/public/Cutoffs'
+import { Faq } from './pages/public/Faq'
+import { Home } from './pages/public/Home'
+import { HowItWorks } from './pages/public/HowItWorks'
+import { Schedule } from './pages/public/Schedule'
+import { SeatMatrix } from './pages/public/SeatMatrix'
+import { Simulator } from './pages/public/Simulator'
+import { Status } from './pages/public/Status'
 
 export default function App() {
   return (
     <Routes>
-      <Route element={<PublicLayout />}>
-        <Route index element={<Overview />} />
+      <Route element={<SiteLayout />}>
+        <Route index element={<Home />} />
+        <Route path="schedule" element={<Schedule />} />
         <Route path="colleges" element={<Colleges />} />
         <Route path="colleges/:collegeId" element={<CollegeDetail />} />
-        <Route path="seat-pools" element={<SeatPools />} />
-        <Route path="*" element={<NotFound />} />
-      </Route>
-      <Route path="student/login" element={<Login portal="student" />} />
-      <Route path="admin/login" element={<Login portal="admin" />} />
-      <Route path="student" element={<PortalLayout portal="student" nav={studentNav} />}>
-        <Route index element={<StudentHome />} />
-        <Route path="rounds/:roundId/preferences" element={<Preferences />} />
-        <Route path="rounds/:roundId/result" element={<Result />} />
-        <Route path="allocations" element={<Allocations />} />
-        <Route path="*" element={<NotFound />} />
-      </Route>
-      <Route path="admin" element={<PortalLayout portal="admin" nav={adminNav} />}>
-        <Route index element={<AdminRounds />} />
-        <Route path="orchestration" element={<Orchestration />} />
-        <Route path="seats" element={<Seats />} />
-        <Route path="students" element={<AdminStudents />} />
-        <Route path="catalogue" element={<AdminCatalogue />} />
-        <Route path="simulator" element={<Simulator />} />
-        <Route path="reconciliation" element={<Reconciliation />} />
-        <Route path="audit" element={<Audit />} />
+        <Route path="seat-matrix" element={<SeatMatrix />} />
+        <Route path="cutoffs" element={<Cutoffs />} />
+        <Route path="allotment" element={<Allotment />} />
+        <Route path="how-it-works" element={<HowItWorks />} />
+        <Route path="how-it-works/simulator" element={<Simulator />} />
+        <Route path="faq" element={<Faq />} />
+        <Route path="status" element={<Status />} />
+        <Route path="candidate/login" element={<CandidateLogin />} />
+        <Route path="candidate" element={<CandidateLayout />}>
+          <Route index element={<Dashboard />} />
+          <Route path="choices" element={<Choices />} />
+          <Route path="choices/:roundId" element={<Choices />} />
+          <Route path="allotment" element={<AllotmentDecisionPage />} />
+          <Route path="allotment/:roundId" element={<AllotmentDecisionPage />} />
+          <Route path="letter" element={<Letter />} />
+          <Route path="history" element={<History />} />
+        </Route>
+        {/* Addresses from the earlier build. */}
+        <Route path="seat-pools" element={<Navigate to="/seat-matrix" replace />} />
+        <Route path="student/*" element={<Navigate to="/candidate" replace />} />
+        <Route path="admin/*" element={<Navigate to="/" replace />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
@@ -76,9 +58,9 @@ function NotFound() {
   return (
     <div className="mx-auto max-w-lg py-20">
       <ClipboardList className="size-6 text-ink-3" aria-hidden />
-      <h1 className="mt-3 text-xl font-bold">No form at this address</h1>
+      <h1 className="mt-3 text-xl font-bold">Page not found</h1>
       <p className="mt-2 text-sm text-ink-2">The page may have moved, or the link was mistyped.</p>
-      <Link to="/" className="link mt-4 inline-block text-sm">Back to the overview</Link>
+      <Link to="/" className="link mt-4 inline-block text-sm">Back to the home page</Link>
     </div>
   )
 }

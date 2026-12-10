@@ -12,15 +12,11 @@ import { contextFromLocalE1, fixtureScenarios } from '../../lib/e3context'
 import { cn, fmt } from '../../lib/format'
 import { useAsync } from '../../lib/useAsync'
 
-type Mode = 'stateless' | 'round'
-
 export function Simulator() {
   const { demoMode, engines } = useEngines()
   const e1Local = demoMode || engines.e1.mode === 'fallback'
   const [source, setSource] = useState(fixtureScenarios[2]?.id ?? fixtureScenarios[0].id)
   const [text, setText] = useState(() => JSON.stringify((fixtureScenarios[2] ?? fixtureScenarios[0]).context, null, 2))
-  const [mode, setMode] = useState<Mode>('stateless')
-  const [roundN, setRoundN] = useState(1)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [parseError, setParseError] = useState<string | null>(null)
@@ -51,23 +47,8 @@ export function Simulator() {
     }
     setBusy(true)
     try {
-      if (mode === 'stateless') {
-        const res = await e3.allocate(context)
-        setResult({ result: res.data, context, route: res.route, via: 'POST /api/v1/allocate' })
-      } else {
-        const loaded = await e3.loadContext(roundN, context)
-        const items: E3Decision[] = []
-        for (let offset = 0; offset < loaded.data.counters.candidates; offset += 1000) {
-          const page = await e3.results(roundN, offset, 1000)
-          items.push(...page.data.items)
-        }
-        setResult({
-          result: { roundId: loaded.data.roundId, academicYear: context.academicYear, ruleSetId: loaded.data.ruleSetId, ruleSetVersion: loaded.data.ruleSetVersion, snapshotId: loaded.data.snapshotId, decisions: items, seatPools: [], counters: loaded.data.counters },
-          context,
-          route: loaded.route,
-          via: `PUT /api/v1/rounds/${roundN}/context → GET results (${loaded.data.jobs} jobs for E2)`,
-        })
-      }
+      const res = await e3.allocate(context)
+      setResult({ result: res.data, context, route: res.route, via: 'POST /api/v1/allocate' })
     } catch (err) {
       setError(err)
     } finally {
@@ -81,57 +62,45 @@ export function Simulator() {
   return (
     <>
       <PageHeader
-        title="Allocation simulator"
-        description="E3 is deterministic: the same snapshot always gives the same seats. Feed it a scenario and see merit order, quota eligibility and upgrade chains. Nothing here changes E1."
+        title="Allotment simulator"
+        description="Run the allotment rules on a small set of candidates and see who gets which seat, in what order, and why. The same input always gives the same result. Nothing here affects real allotments."
       />
       <div className="grid gap-5 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
-        <Section title="Snapshot" className="self-start">
+        <Section title="Input" className="self-start">
           <div className="space-y-4">
             <Field label="Scenario">
               {(id) => (
                 <select id={id} className="field" value={source} onChange={(e) => void pick(e.target.value)}>
-                  <optgroup label="E3 fixtures (not KEA policy)">
+                  <optgroup label="Worked examples">
                     {fixtureScenarios.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                   </optgroup>
                   {e1Local && rounds.data && (
-                    <optgroup label="From the local E1 replica">
-                      {rounds.data.map((r) => <option key={r._id} value={`e1:${r._id}`}>{r.name} ({r.status.toLowerCase()})</option>)}
+                    <optgroup label="This practice season">
+                      {rounds.data.map((r) => <option key={r._id} value={`e1:${r._id}`}>{r.name}: everyone’s locked lists</option>)}
                     </optgroup>
                   )}
                 </select>
               )}
             </Field>
             {fixture && <p className="text-xs text-ink-3">{fixture.description}</p>}
-            {!fixture && <p className="text-xs text-ink-3">Built from the replica’s students, locked lists, holdings and open seats. Unverified students count as OPEN.</p>}
-            <Field label="Context JSON" error={parseError ?? undefined}>
+            {!fixture && <p className="text-xs text-ink-3">Built from this season’s candidates, their locked lists, held seats and the seats open now. Unverified candidates count as general merit only.</p>}
+            <Field label="Candidates, seats and rules (JSON)" error={parseError ?? undefined}>
               {(id) => <textarea id={id} className="field h-80 resize-y font-mono text-xs leading-5" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} />}
             </Field>
-            <fieldset>
-              <legend className="label">Run as</legend>
-              <div className="space-y-2 text-sm">
-                <label className="flex items-start gap-2"><input type="radio" name="mode" className="mt-1 accent-ink" checked={mode === 'stateless'} onChange={() => setMode('stateless')} /><span><span className="font-semibold">Stateless what-if</span><span className="block text-xs text-ink-3">One call, nothing stored.</span></span></label>
-                <label className="flex items-start gap-2"><input type="radio" name="mode" className="mt-1 accent-ink" checked={mode === 'round'} onChange={() => setMode('round')} /><span><span className="font-semibold">Load as an E2 round plan</span><span className="block text-xs text-ink-3">Stores the plan E2 reads proposals from.</span></span></label>
-                {mode === 'round' && (
-                  <select aria-label="Round" className="field ml-6 w-32" value={roundN} onChange={(e) => setRoundN(Number(e.target.value))}>
-                    {[1, 2, 3].map((n) => <option key={n} value={n}>Round {n}</option>)}
-                  </select>
-                )}
-              </div>
-            </fieldset>
-            <Button variant="primary" icon={<Play className="size-4" />} loading={busy} onClick={run} className="w-full">Allocate</Button>
+            <Button variant="primary" icon={<Play className="size-4" />} loading={busy} onClick={run} className="w-full">Run allotment</Button>
           </div>
         </Section>
 
         <div className="min-w-0 space-y-5">
           {err && (
             <Notice tone="bad" title={err.title}>
-              {err.code && <span className="font-mono text-xs">{err.code}</span>} E3 checks the whole snapshot before any seat moves, so nothing was allocated.
+              {err.code && <span className="font-mono text-xs">{err.code}</span>} The whole input is checked before any seat moves, so nothing was allotted.
             </Notice>
           )}
           {!result ? (
             <div className="rounded-lg border border-dashed border-rule-strong p-8 text-sm text-ink-2">
-              <p className="text-md font-semibold text-ink">Run a snapshot to see decisions here.</p>
-              <p className="mt-1">The upgrade-chain fixture is a good first run: one student’s upgrade frees a seat that the next student upgrades into.</p>
+              <p className="text-md font-semibold text-ink">Run an example to see the allotment here.</p>
+              <p className="mt-1">The upgrade-chain example is a good first run: one student’s upgrade frees a seat that the next student upgrades into.</p>
             </div>
           ) : (
             <Outcome data={result} />
@@ -153,7 +122,7 @@ function Outcome({ data }: { data: { result: E3Result; context: E3Context; route
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-3">
-        <span>{data.via} · {data.route === 'live' ? 'live E3' : 'local E3 replica'}</span>
+        <span>Planning service (E3) · {data.route === 'live' ? 'live' : 'standby copy'}</span>
         <span>Rule set {result.ruleSetId} v{result.ruleSetVersion}{result.snapshotId ? ` · snapshot ${result.snapshotId}` : ''}</span>
       </div>
       <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-rule bg-rule sm:grid-cols-6">

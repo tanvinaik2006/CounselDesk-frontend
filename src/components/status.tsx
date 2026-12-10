@@ -18,11 +18,11 @@ export const RoundStatusMark = ({ status }: { status: RoundStatus }) => {
 }
 
 const allocation: Record<AllocationStatus, Look> = {
-  ALLOTTED: ['info', 'hollow', 'Allotted'],
-  ACCEPTED: ['ok', 'filled', 'Accepted'],
-  UPGRADE_REQUESTED: ['warn', 'filled', 'Upgrade requested'],
-  RELEASED: ['neutral', 'struck', 'Released'],
-  UPGRADED: ['neutral', 'struck', 'Upgraded away'],
+  ALLOTTED: ['info', 'hollow', 'Decision pending'],
+  ACCEPTED: ['ok', 'filled', 'Frozen'],
+  UPGRADE_REQUESTED: ['warn', 'filled', 'Floating'],
+  RELEASED: ['neutral', 'struck', 'Surrendered'],
+  UPGRADED: ['neutral', 'struck', 'Upgraded'],
   CANCELLED: ['bad', 'struck', 'Cancelled'],
 }
 export const AllocationStatusMark = ({ status }: { status: AllocationStatus }) => {
@@ -32,7 +32,7 @@ export const AllocationStatusMark = ({ status }: { status: AllocationStatus }) =
 
 const outcome: Record<ResultOutcome, Look> = {
   ALLOTTED: ['ok', 'filled', 'Allotted'],
-  UNALLOCATED: ['neutral', 'hollow', 'Unallocated'],
+  UNALLOCATED: ['neutral', 'hollow', 'No seat'],
   FAILED: ['bad', 'struck', 'Failed'],
 }
 export const OutcomeMark = ({ outcome: o }: { outcome: ResultOutcome }) => {
