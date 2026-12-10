@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/proxy/e2/:path*", "destination": "https://os-engine-mini-project.onrender.com/:path*" },
+    { "source": "/proxy/e3/:path*", "destination": "https://dsa-engine.onrender.com/:path*" },
+    { "source": "/((?!proxy/).*)", "destination": "/index.html" }
+  ]
+}

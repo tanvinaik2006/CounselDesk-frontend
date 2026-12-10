@@ -1,0 +1,669 @@
+[
+ {
+  "id": "01-sc-rural-kannada",
+  "name": "SC, rural and Kannada-medium quotas at one college",
+  "description": "FIXTURE, not KEA policy. Roster order GM, GMK, GMR, SCG, SCK, SCR. Shows that a rural SC candidate takes GMR before SCG because GMR is earlier in the roster.",
+  "context": {
+   "roundId": "SCN-01",
+   "academicYear": "2026-27",
+   "ruleSet": {
+    "id": "FIXTURE-KCET-LIKE",
+    "version": "1",
+    "strategy": "ORDERED_FIRST_FIT",
+    "inventoryMode": "DISJOINT_POOLS",
+    "roster": [
+     {
+      "code": "GM",
+      "requires": {}
+     },
+     {
+      "code": "GMK",
+      "requires": {
+       "kannadaMedium": true
+      }
+     },
+     {
+      "code": "GMR",
+      "requires": {
+       "rural": true
+      }
+     },
+     {
+      "code": "SCG",
+      "requires": {
+       "verticalCategory": [
+        "SC"
+       ]
+      }
+     },
+     {
+      "code": "SCK",
+      "requires": {
+       "verticalCategory": [
+        "SC"
+       ],
+       "kannadaMedium": true
+      }
+     },
+     {
+      "code": "SCR",
+      "requires": {
+       "verticalCategory": [
+        "SC"
+       ],
+       "rural": true
+      }
+     }
+    ]
+   },
+   "seatPools": [
+    {
+     "id": "E001-CS-GM",
+     "collegeId": "E001",
+     "branchId": "CS",
+     "seatCode": "GM",
+     "totalSeats": 1,
+     "availableSeats": 1
+    },
+    {
+     "id": "E001-CS-GMK",
+     "collegeId": "E001",
+     "branchId": "CS",
+     "seatCode": "GMK",
+     "totalSeats": 1,
+     "availableSeats": 1
+    },
+    {
+     "id": "E001-CS-GMR",
+     "collegeId": "E001",
+     "branchId": "CS",
+     "seatCode": "GMR",
+     "totalSeats": 1,
+     "availableSeats": 1
+    },
+    {
+     "id": "E001-CS-SCG",
+     "collegeId": "E001",
+     "branchId": "CS",
+     "seatCode": "SCG",
+     "totalSeats": 1,
+     "availableSeats": 1
+    },
+    {
+     "id": "E001-CS-SCR",
+     "collegeId": "E001",
+     "branchId": "CS",
+     "seatCode": "SCR",
+     "totalSeats": 1,
+     "availableSeats": 1
+    },
+    {
+     "id": "E002-CS-GM",
+     "collegeId": "E002",
+     "branchId": "CS",
+     "seatCode": "GM",
+     "totalSeats": 2,
+     "availableSeats": 2
+    }
+   ],
+   "candidates": [
+    {
+     "id": "R1",
+     "rank": 1,
+     "status": "ACTIVE",
+     "currentHolding": null,
+     "preferencesLocked": true,
+     "facts": {
+      "verticalCategory": "GM",
+      "rural": false,
+      "kannadaMedium": false,
+      "govtEligible": true,
+      "region": null,
+      "specialClaims": []
+     },
+     "preferences": [
+      {
+       "collegeId": "E001",
+       "branchId": "CS"
+      },
+      {
+       "collegeId": "E002",
+       "branchId": "CS"
+      }
+     ]
+    },
+    {
+     "id": "R2",
+     "rank": 2,
+     "status": "ACTIVE",
+     "currentHolding": null,
+     "preferencesLocked": true,
+     "facts": {
+      "verticalCategory": "SC",
+      "rural": true,
+      "kannadaMedium": false,
+      "govtEligible": true,
+      "region": null,
+      "specialClaims": []
+     },
+     "preferences": [
+      {
+       "collegeId": "E001",
+       "branchId": "CS"
+      }
+     ]
+    },
+    {
+     "id": "R3",
+     "rank": 3,
+     "status": "ACTIVE",
+     "currentHolding": null,
+     "preferencesLocked": true,
+     "facts": {
+      "verticalCategory": "SC",
+      "rural": false,
+      "kannadaMedium": false,
+      "govtEligible": true,
+      "region": null,
+      "specialClaims": []
+     },
+     "preferences": [
+      {
+       "collegeId": "E001",
+       "branchId": "CS"
+      }
+     ]
+    },
+    {
+     "id": "R4",
+     "rank": 4,
+     "status": "ACTIVE",
+     "currentHolding": null,
+     "preferencesLocked": true,
+     "facts": {
+      "verticalCategory": "SC",
+      "rural": true,
+      "kannadaMedium": false,
+      "govtEligible": true,
+      "region": null,
+      "specialClaims": []
+     },
+     "preferences": [
+      {
+       "collegeId": "E001",
+       "branchId": "CS"
+      }
+     ]
+    },
+    {
+     "id": "R5",
+     "rank": 5,
+     "status": "ACTIVE",
+     "currentHolding": null,
+     "preferencesLocked": true,
+     "facts": {
+      "verticalCategory": "GM",
+      "rural": false,
+      "kannadaMedium": true,
+      "govtEligible": true,
+      "region": null,
+      "specialClaims": []
+     },
+     "preferences": [
+      {
+       "collegeId": "E001",
+       "branchId": "CS"
+      },
+      {
+       "collegeId": "E002",
+       "branchId": "CS"
+      }
+     ]
+    },
+    {
+     "id": "R6",
+     "rank": 6,
+     "status": "ACTIVE",
+     "currentHolding": null,
+     "preferencesLocked": true,
+     "facts": {
+      "verticalCategory": "GM",
+      "rural": true,
+      "kannadaMedium": false,
+      "govtEligible": true,
+      "region": null,
+      "specialClaims": []
+     },
+     "preferences": [
+      {
+       "collegeId": "E001",
+       "branchId": "CS"
+      },
+      {
+       "collegeId": "E002",
+       "branchId": "CS"
+      }
+     ]
+    },
+    {
+     "id": "R7",
+     "rank": 7,
+     "status": "ACTIVE",
+     "currentHolding": null,
+     "preferencesLocked": true,
+     "facts": {
+      "verticalCategory": "SC",
+      "rural": false,
+      "kannadaMedium": true,
+      "govtEligible": true,
+      "region": null,
+      "specialClaims": []
+     },
+     "preferences": [
+      {
+       "collegeId": "E001",
+       "branchId": "CS"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "id": "02-kk-region",
+  "name": "Region-restricted seat (KK) skips a better-ranked candidate from another region",
+  "description": "FIXTURE, not KEA policy. GMH needs region KK. O1 (rank 15, region RK) ranks above K2 (rank 20, region KK) but cannot take the GMH seat.",
+  "context": {
+   "roundId": "SCN-02",
+   "academicYear": "2026-27",
+   "ruleSet": {
+    "id": "FIXTURE-REGION",
+    "version": "1",
+    "strategy": "ORDERED_FIRST_FIT",
+    "inventoryMode": "DISJOINT_POOLS",
+    "roster": [
+     {
+      "code": "GM",
+      "requires": {}
+     },
+     {
+      "code": "GMH",
+      "requires": {
+       "region": [
+        "KK"
+       ]
+      }
+     }
+    ]
+   },
+   "seatPools": [
+    {
+     "id": "E010-ME-GM",
+     "collegeId": "E010",
+     "branchId": "ME",
+     "seatCode": "GM",
+     "totalSeats": 1,
+     "availableSeats": 1
+    },
+    {
+     "id": "E010-ME-GMH",
+     "collegeId": "E010",
+     "branchId": "ME",
+     "seatCode": "GMH",
+     "totalSeats": 1,
+     "availableSeats": 1
+    }
+   ],
+   "candidates": [
+    {
+     "id": "K2",
+     "rank": 20,
+     "status": "ACTIVE",
+     "currentHolding": null,
+     "preferencesLocked": true,
+     "facts": {
+      "verticalCategory": "GM",
+      "rural": false,
+      "kannadaMedium": false,
+      "govtEligible": true,
+      "region": "KK",
+      "specialClaims": []
+     },
+     "preferences": [
+      {
+       "collegeId": "E010",
+       "branchId": "ME"
+      }
+     ]
+    },
+    {
+     "id": "O1",
+     "rank": 15,
+     "status": "ACTIVE",
+     "currentHolding": null,
+     "preferencesLocked": true,
+     "facts": {
+      "verticalCategory": "GM",
+      "rural": false,
+      "kannadaMedium": false,
+      "govtEligible": true,
+      "region": "RK",
+      "specialClaims": []
+     },
+     "preferences": [
+      {
+       "collegeId": "E010",
+       "branchId": "ME"
+      }
+     ]
+    },
+    {
+     "id": "K1",
+     "rank": 10,
+     "status": "ACTIVE",
+     "currentHolding": null,
+     "preferencesLocked": true,
+     "facts": {
+      "verticalCategory": "GM",
+      "rural": false,
+      "kannadaMedium": false,
+      "govtEligible": true,
+      "region": "KK",
+      "specialClaims": []
+     },
+     "preferences": [
+      {
+       "collegeId": "E010",
+       "branchId": "ME"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "id": "03-upgrade-chain",
+  "name": "Upgrade chain inside one pass",
+  "description": "FIXTURE. U1 moves B to A and frees B; U2 (processed next) moves C to B and frees C; F1 takes C; F2 falls to D. Released seats only reach LATER candidates.",
+  "context": {
+   "roundId": "SCN-03",
+   "academicYear": "2026-27",
+   "ruleSet": {
+    "id": "FIXTURE-OPEN",
+    "version": "1",
+    "strategy": "ORDERED_FIRST_FIT",
+    "inventoryMode": "DISJOINT_POOLS",
+    "roster": [
+     {
+      "code": "GM",
+      "requires": {}
+     }
+    ]
+   },
+   "seatPools": [
+    {
+     "id": "A",
+     "collegeId": "A",
+     "branchId": "CS",
+     "seatCode": "GM",
+     "totalSeats": 1,
+     "availableSeats": 1
+    },
+    {
+     "id": "B",
+     "collegeId": "B",
+     "branchId": "CS",
+     "seatCode": "GM",
+     "totalSeats": 1,
+     "availableSeats": 0
+    },
+    {
+     "id": "C",
+     "collegeId": "C",
+     "branchId": "CS",
+     "seatCode": "GM",
+     "totalSeats": 1,
+     "availableSeats": 0
+    },
+    {
+     "id": "D",
+     "collegeId": "D",
+     "branchId": "CS",
+     "seatCode": "GM",
+     "totalSeats": 1,
+     "availableSeats": 1
+    }
+   ],
+   "candidates": [
+    {
+     "id": "F2",
+     "rank": 4,
+     "status": "ACTIVE",
+     "currentHolding": null,
+     "preferencesLocked": true,
+     "facts": {
+      "verticalCategory": "GM",
+      "rural": false,
+      "kannadaMedium": false,
+      "govtEligible": true,
+      "region": null,
+      "specialClaims": []
+     },
+     "preferences": [
+      {
+       "collegeId": "A",
+       "branchId": "CS"
+      },
+      {
+       "collegeId": "B",
+       "branchId": "CS"
+      },
+      {
+       "collegeId": "C",
+       "branchId": "CS"
+      },
+      {
+       "collegeId": "D",
+       "branchId": "CS"
+      }
+     ]
+    },
+    {
+     "id": "U1",
+     "rank": 1,
+     "status": "ACTIVE",
+     "currentHolding": {
+      "poolId": "B",
+      "upgradeRequested": true
+     },
+     "preferencesLocked": true,
+     "facts": {
+      "verticalCategory": "GM",
+      "rural": false,
+      "kannadaMedium": false,
+      "govtEligible": true,
+      "region": null,
+      "specialClaims": []
+     },
+     "preferences": [
+      {
+       "collegeId": "A",
+       "branchId": "CS"
+      },
+      {
+       "collegeId": "B",
+       "branchId": "CS"
+      }
+     ]
+    },
+    {
+     "id": "F1",
+     "rank": 3,
+     "status": "ACTIVE",
+     "currentHolding": null,
+     "preferencesLocked": true,
+     "facts": {
+      "verticalCategory": "GM",
+      "rural": false,
+      "kannadaMedium": false,
+      "govtEligible": true,
+      "region": null,
+      "specialClaims": []
+     },
+     "preferences": [
+      {
+       "collegeId": "C",
+       "branchId": "CS"
+      }
+     ]
+    },
+    {
+     "id": "U2",
+     "rank": 2,
+     "status": "ACTIVE",
+     "currentHolding": {
+      "poolId": "C",
+      "upgradeRequested": true
+     },
+     "preferencesLocked": true,
+     "facts": {
+      "verticalCategory": "GM",
+      "rural": false,
+      "kannadaMedium": false,
+      "govtEligible": true,
+      "region": null,
+      "specialClaims": []
+     },
+     "preferences": [
+      {
+       "collegeId": "B",
+       "branchId": "CS"
+      },
+      {
+       "collegeId": "C",
+       "branchId": "CS"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "id": "04-special-claims",
+  "name": "Special-claim seat needs the claim AND government-seat eligibility",
+  "description": "FIXTURE, not KEA policy. NCC needs specialClaims NCC and govtEligible. N1 has the claim but is not govtEligible; N2 has it among other claims.",
+  "context": {
+   "roundId": "SCN-04",
+   "academicYear": "2026-27",
+   "ruleSet": {
+    "id": "FIXTURE-SPECIAL",
+    "version": "1",
+    "strategy": "ORDERED_FIRST_FIT",
+    "inventoryMode": "DISJOINT_POOLS",
+    "roster": [
+     {
+      "code": "GM",
+      "requires": {}
+     },
+     {
+      "code": "NCC",
+      "requires": {
+       "specialClaims": [
+        "NCC"
+       ],
+       "govtEligible": true
+      }
+     }
+    ]
+   },
+   "seatPools": [
+    {
+     "id": "X-CS-GM",
+     "collegeId": "X",
+     "branchId": "CS",
+     "seatCode": "GM",
+     "totalSeats": 1,
+     "availableSeats": 0
+    },
+    {
+     "id": "X-CS-NCC",
+     "collegeId": "X",
+     "branchId": "CS",
+     "seatCode": "NCC",
+     "totalSeats": 1,
+     "availableSeats": 1
+    }
+   ],
+   "candidates": [
+    {
+     "id": "N1",
+     "rank": 5,
+     "status": "ACTIVE",
+     "currentHolding": null,
+     "preferencesLocked": true,
+     "facts": {
+      "verticalCategory": "GM",
+      "rural": false,
+      "kannadaMedium": false,
+      "govtEligible": false,
+      "region": null,
+      "specialClaims": [
+       "NCC"
+      ]
+     },
+     "preferences": [
+      {
+       "collegeId": "X",
+       "branchId": "CS"
+      }
+     ]
+    },
+    {
+     "id": "N2",
+     "rank": 9,
+     "status": "ACTIVE",
+     "currentHolding": null,
+     "preferencesLocked": true,
+     "facts": {
+      "verticalCategory": "GM",
+      "rural": false,
+      "kannadaMedium": false,
+      "govtEligible": true,
+      "region": null,
+      "specialClaims": [
+       "SPORTS",
+       "NCC"
+      ]
+     },
+     "preferences": [
+      {
+       "collegeId": "X",
+       "branchId": "CS"
+      }
+     ]
+    },
+    {
+     "id": "N3",
+     "rank": 12,
+     "status": "ACTIVE",
+     "currentHolding": null,
+     "preferencesLocked": true,
+     "facts": {
+      "verticalCategory": "GM",
+      "rural": false,
+      "kannadaMedium": false,
+      "govtEligible": true,
+      "region": null,
+      "specialClaims": []
+     },
+     "preferences": [
+      {
+       "collegeId": "X",
+       "branchId": "CS"
+      }
+     ]
+    }
+   ]
+  }
+ }
+]
